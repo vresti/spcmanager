@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SCP Manager · WhatsApp Bridges</title>
+  <style>
+    :root {
+      --bg:       #0d1117;
+      --bg2:      #161b22;
+      --bg3:      #1c2333;
+      --bg4:      #21262d;
+      --border:   #30363d;
+      --accent:   #388bfd;
+      --accent2:  #1f6feb;
+      --green:    #3fb950;
+      --yellow:   #d29922;
+      --red:      #f85149;
+      --text:     #e6edf3;
+      --text2:    #8b949e;
+      --text3:    #6e7681;
+      --purple:   #bc8cff;
+      --radius:   8px;
+      --font:     -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      --mono:     'SF Mono', 'Fira Code', 'Cascadia Code', Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; }
+    body { font-family: var(--font); background: var(--bg); color: var(--text); font-size: 13px; }
+
+    /* ── LAYOUT ── */
+    .app { display: flex; flex-direction: column; height: 100vh; }
+
+    .topbar {
+      display: flex; align-items: center; gap: 10px;
+      padding: 0 16px; height: 48px; min-height: 48px;
+      background: var(--bg2); border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .topbar-logo { font-size: 16px; font-weight: 700; color: var(--accent); letter-spacing: -0.3px; }
+    .topbar-sub  { color: var(--text2); font-size: 12px; }
+    .topbar-sep  { flex: 1; }
+
+    .main { display: flex; flex: 1; overflow: hidden; }
+
+    /* ── SIDEBAR ── */
+    .sidebar {
+      width: 230px; min-width: 230px;
+      background: var(--bg2); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .sidebar-header {
+      padding: 12px 12px 8px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .sidebar-title { font-size: 11px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px; }
+    .sidebar-list { flex: 1; overflow-y: auto; padding: 6px; }
+
+    .bridge-card {
+      padding: 10px 10px 9px;
+      border-radius: var(--radius);
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background 0.1s, border-color 0.1s;
+      margin-bottom: 3px;
+    }
+    .bridge-card:hover { background: var(--bg3); }
+    .bridge-card.active { background: var(--bg3); border-color: var(--accent2); }
+    .bridge-card-name { font-weight: 600; font-size: 13px; color: var(--text); font-family: var(--mono); }
+    .bridge-card-meta { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+    .bridge-card-port { font-family: var(--mono); font-size: 11px; color: var(--text2); background: var(--bg4); padding: 1px 5px; border-radius: 4px; }
+    .bridge-card-desc { font-size: 11px; color: var(--text3); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .badge { font-size: 10px; padding: 1px 6px; border-radius: 20px; font-weight: 600; }
+    .badge-ok   { background: #1a3a1a; color: var(--green); }
+    .badge-warn { background: #3a2a00; color: var(--yellow); }
+    .badge-err  { background: #3a0000; color: var(--red); }
+
+    .sidebar-footer { padding: 10px; border-top: 1px solid var(--border); flex-shrink: 0; }
+
+    /* ── DETAIL PANEL ── */
+    .detail { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+    .detail-header {
+      padding: 14px 20px 0;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      background: var(--bg2);
+    }
+    .detail-title-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .detail-name { font-size: 18px; font-weight: 700; font-family: var(--mono); color: var(--text); }
+    .detail-desc { color: var(--text2); font-size: 12px; margin-left: auto; }
+
+    .tabs { display: flex; gap: 2px; }
+    .tab {
+      padding: 7px 14px; font-size: 12px; font-weight: 500; cursor: pointer;
+      color: var(--text2); border-bottom: 2px solid transparent;
+      transition: color 0.1s; white-space: nowrap;
+    }
+    .tab:hover { color: var(--text); }
+    .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    .detail-body { flex: 1; overflow-y: auto; padding: 18px 20px; }
+
+    /* ── EMPTY STATE ── */
+    .empty-state {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      color: var(--text3); gap: 10px;
+    }
+    .empty-icon { font-size: 40px; opacity: 0.4; }
+    .empty-text { font-size: 14px; }
+
+    /* ── FIELD GRID ── */
+    .field-group { margin-bottom: 20px; }
+    .field-group-title {
+      font-size: 11px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.8px; color: var(--text2); margin-bottom: 10px;
+      padding-bottom: 6px; border-bottom: 1px solid var(--border);
+    }
+    .field-grid { display: grid; grid-template-columns: 160px 1fr; gap: 0; }
+    .field-row { display: contents; }
+    .field-row:hover .field-key, .field-row:hover .field-val { background: var(--bg3); }
+    .field-key {
+      padding: 7px 10px 7px 0; font-size: 12px; color: var(--text2);
+      border-bottom: 1px solid var(--border); display: flex; align-items: center;
+    }
+    .field-val {
+      padding: 5px 0 5px 10px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 8px; min-width: 0;
+    }
+    .field-text {
+      font-size: 12px; color: var(--text); white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0;
+    }
+    .field-text.mono { font-family: var(--mono); font-size: 11px; }
+    .field-text.secret { letter-spacing: 3px; color: var(--text3); }
+    .field-text.url { color: var(--accent); }
+    .field-text.url:hover { text-decoration: underline; cursor: pointer; }
+    .field-text.pre {
+      white-space: pre-wrap; word-break: break-all; line-height: 1.5;
+      font-family: var(--mono); font-size: 11px;
+    }
+
+    /* ── COMMANDS ── */
+    .cmd-list { display: flex; flex-direction: column; gap: 6px; }
+    .cmd-item {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--bg3); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 8px 12px;
+    }
+    .cmd-item:hover { border-color: var(--border); background: var(--bg4); }
+    .cmd-label { font-size: 11px; color: var(--text2); min-width: 140px; flex-shrink: 0; }
+    .cmd-text  { font-family: var(--mono); font-size: 11px; color: var(--text); flex: 1; }
+    .cmd-copy  { flex-shrink: 0; }
+
+    .qr-steps { display: flex; flex-direction: column; gap: 8px; }
+    .qr-step {
+      display: flex; gap: 12px; align-items: flex-start;
+      background: var(--bg3); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 10px 14px;
+    }
+    .qr-num {
+      background: var(--accent2); color: #fff;
+      width: 20px; height: 20px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 700; flex-shrink: 0; margin-top: 1px;
+    }
+    .qr-content { flex: 1; }
+    .qr-title { font-size: 12px; color: var(--text2); margin-bottom: 3px; }
+    .qr-cmd   { font-family: var(--mono); font-size: 11px; color: var(--text); }
+
+    /* ── DIAG ── */
+    .diag-content {
+      background: var(--bg3); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px;
+      font-family: var(--mono); font-size: 11px; line-height: 1.7;
+      color: var(--text); white-space: pre-wrap;
+    }
+    .diag-empty { color: var(--text3); font-style: italic; }
+
+    /* ── BUTTONS ── */
+    .btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 5px 12px; border-radius: var(--radius);
+      font-family: var(--font); font-size: 12px; font-weight: 500;
+      cursor: pointer; border: 1px solid transparent;
+      transition: background 0.1s, border-color 0.1s; white-space: nowrap;
+    }
+    .btn-primary { background: var(--accent2); color: #fff; border-color: var(--accent2); }
+    .btn-primary:hover { background: var(--accent); border-color: var(--accent); }
+    .btn-default { background: var(--bg4); color: var(--text); border-color: var(--border); }
+    .btn-default:hover { background: var(--bg3); border-color: var(--text2); }
+    .btn-danger  { background: transparent; color: var(--red); border-color: var(--red); }
+    .btn-danger:hover { background: #3a0000; }
+    .btn-icon {
+      background: transparent; color: var(--text2); border: none;
+      padding: 4px 6px; border-radius: 4px; cursor: pointer;
+      font-size: 11px; transition: color 0.1s, background 0.1s;
+    }
+    .btn-icon:hover { color: var(--text); background: var(--bg4); }
+    .btn-icon.copied { color: var(--green); }
+    .btn-sm { padding: 3px 8px; font-size: 11px; }
+    .btn-full { width: 100%; justify-content: center; }
+
+    /* ── MODAL ── */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 100; padding: 20px;
+    }
+    .modal-overlay.hidden { display: none; }
+    .modal {
+      background: var(--bg2); border: 1px solid var(--border);
+      border-radius: 12px; width: 640px; max-width: 100%;
+      max-height: 90vh; display: flex; flex-direction: column;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.7);
+    }
+    .modal-header {
+      display: flex; align-items: center; padding: 16px 20px;
+      border-bottom: 1px solid var(--border); flex-shrink: 0;
+    }
+    .modal-title { font-size: 15px; font-weight: 700; flex: 1; }
+    .modal-body  { overflow-y: auto; padding: 20px; flex: 1; }
+    .modal-footer {
+      display: flex; gap: 8px; justify-content: flex-end;
+      padding: 14px 20px; border-top: 1px solid var(--border); flex-shrink: 0;
+    }
+
+    /* ── FORM ── */
+    .form-section { margin-bottom: 20px; }
+    .form-section-title {
+      font-size: 11px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.8px; color: var(--accent); margin-bottom: 10px;
+      padding-bottom: 6px; border-bottom: 1px solid var(--border);
+    }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .form-grid.cols-1 { grid-template-columns: 1fr; }
+    .form-group { display: flex; flex-direction: column; gap: 4px; }
+    .form-group.span2 { grid-column: span 2; }
+    label { font-size: 11px; color: var(--text2); font-weight: 500; }
+    input, textarea, select {
+      background: var(--bg3); border: 1px solid var(--border);
+      border-radius: 6px; color: var(--text); font-family: var(--font);
+      font-size: 12px; padding: 6px 10px; width: 100%;
+      transition: border-color 0.1s;
+    }
+    input:focus, textarea:focus, select:focus {
+      outline: none; border-color: var(--accent2);
+    }
+    input[type="password"] { font-family: var(--mono); letter-spacing: 2px; }
+    textarea { resize: vertical; min-height: 60px; line-height: 1.5; }
+    .form-hint { font-size: 10px; color: var(--text3); }
+    .form-row-icon { display: flex; gap: 6px; align-items: flex-end; }
+    .form-row-icon input { flex: 1; }
+
+    /* ── SETTINGS ── */
+    .settings-grid { display: flex; flex-direction: column; gap: 14px; }
+    .url-display {
+      font-family: var(--mono); font-size: 11px; color: var(--text2);
+      background: var(--bg3); border: 1px solid var(--border);
+      border-radius: 6px; padding: 6px 10px; word-break: break-all;
+    }
+
+    /* ── MISC ── */
+    .tag { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 10px; font-weight: 600; }
+    .tag-blue { background: #0c2d6b; color: #79c0ff; }
+    .tag-green { background: #0f2a1a; color: #56d364; }
+    .loading { color: var(--text3); font-size: 13px; }
+    .flex-gap { display: flex; gap: 8px; align-items: center; }
+    .text-danger { color: var(--red); font-size: 12px; }
+    hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+
+    /* ── SCROLLBAR ── */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--bg4); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--text3); }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <span class="topbar-logo">⚡ SCP Manager</span>
+    <span class="topbar-sub">WhatsApp Bridge Dashboard</span>
+    <div class="topbar-sep"></div>
+    <button class="btn btn-default btn-sm" onclick="openSettings()">⚙ Config</button>
+    <button class="btn btn-primary btn-sm" onclick="openForm(null)">+ Nuevo Bridge</button>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-title">Bridges</div>
+        <div id="vps-summary" class="loading" style="font-size:11px;color:var(--text3);">Cargando…</div>
+      </div>
+      <div class="sidebar-list" id="bridge-list"></div>
+      <div class="sidebar-footer">
+        <button class="btn btn-default btn-full btn-sm" onclick="loadBridges()">↺ Actualizar</button>
+      </div>
+    </div>
+
+    <!-- DETAIL -->
+    <div class="detail" id="detail">
+      <div class="empty-state" id="empty-state">
+        <div class="empty-icon">🔌</div>
+        <div class="empty-text">Seleccioná un bridge para ver su configuración</div>
+      </div>
+      <div id="detail-content" style="display:none; flex-direction:column; height:100%;">
+        <div class="detail-header">
+          <div class="detail-title-row">
+            <span class="detail-name" id="d-name">—</span>
+            <span id="d-badge"></span>
+            <span class="detail-desc" id="d-desc"></span>
+            <button class="btn btn-default btn-sm" style="margin-left:8px;" onclick="openForm(currentBridge)">✏ Editar</button>
+            <button class="btn btn-danger btn-sm" onclick="confirmDelete()">🗑</button>
+          </div>
+          <div class="tabs">
+            <div class="tab active" data-tab="vps"       onclick="setTab('vps')">🖥 VPS</div>
+            <div class="tab"        data-tab="bridge"    onclick="setTab('bridge')">🔌 Bridge</div>
+            <div class="tab"        data-tab="deploy"    onclick="setTab('deploy')">📦 Deploy</div>
+            <div class="tab"        data-tab="gas"       onclick="setTab('gas')">⚙ Apps Script</div>
+            <div class="tab"        data-tab="github"    onclick="setTab('github')">🐱 GitHub</div>
+            <div class="tab"        data-tab="commands"  onclick="setTab('commands')">💻 Comandos</div>
+            <div class="tab"        data-tab="qr"        onclick="setTab('qr')">📱 QR</div>
+            <div class="tab"        data-tab="diag"      onclick="setTab('diag')">🔍 Diagnóstico</div>
+          </div>
+        </div>
+        <div class="detail-body" id="tab-body"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: ADD/EDIT BRIDGE -->
+<div class="modal-overlay hidden" id="form-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="form-title">Nuevo Bridge</span>
+      <button class="btn-icon" onclick="closeForm()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-section">
+        <div class="form-section-title">📋 Identificación</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Nombre PM2 *</label>
+            <input id="f-nombre" placeholder="ws-bridge" />
+          </div>
+          <div class="form-group">
+            <label>Estado</label>
+            <select id="f-estado">
+              <option value="✅">✅ Activo</option>
+              <option value="⚠️">⚠️ Advertencia</option>
+              <option value="❌">❌ Inactivo</option>
+            </select>
+          </div>
+          <div class="form-group span2">
+            <label>Descripción</label>
+            <input id="f-descripcion" placeholder="Chat WS Hub — WhatsApp Business" />
+          </div>
+        </div>
+      </div>
+
+      <div class="form-section">
+        <div class="form-section-title">🖥 Servidor VPS</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Proveedor</label>
+            <input id="f-vps-proveedor" placeholder="DigitalOcean" />
+          </div>
+          <div class="form-group">
+            <label>IP</label>
+            <input id="f-vps-ip" placeholder="167.172.27.158" />
+          </div>
+          <div class="form-group">
+            <label>Comando SSH</label>
+            <input id="f-vps-ssh" placeholder="ssh root@IP" />
+          </div>
+          <div class="form-group">
+            <label>Password</label>
+            <input id="f-vps-password" type="text" placeholder="contraseña" />
+          </div>
+          <div class="form-group">
+            <label>Costo</label>
+            <input id="f-vps-costo" placeholder="USD 6/mes" />
+          </div>
+          <div class="form-group">
+            <label>OS</label>
+            <input id="f-vps-os" placeholder="Ubuntu 24 LTS" />
+          </div>
+        </div>
+      </div>
+
+      <div class="form-section">
+        <div class="form-section-title">🔌 Bridge</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Puerto</label>
+            <input id="f-pm2-puerto" placeholder="3000" />
+          </div>
+          <div class="form-group">
+            <label>Carpeta VPS</label>
+            <input id="f-vps-carpeta" placeholder="/root/ws-bridge/" />
+          </div>
+          <div class="form-group">
+            <label>Dominio (opcional)</label>
+            <input id="f-dominio" placeholder="bridge.tasks-on.com" />
+          </div>
+          <div class="form-group">
+            <label>Cuenta WhatsApp</label>
+            <input id="f-wa-cuenta" placeholder="Business / Personal" />
+          </div>
+          <div class="form-group span2">
+            <label>Número WhatsApp</label>
+            <input id="f-wa-numero" placeholder="5491157XXXXXXX" />
+          </div>
+        </div>
+      </div>
+
+      <div class="form-section">
+        <div class="form-section-title">📦 Archivos / Deploy</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Archivo principal</label>
+            <input id="f-archivo" placeholder="index.js" />
+          </div>
+          <div class="form-group">
+            <label>Path local PC</label>
+            <input id="f-path-local" placeholder='C:\ws-bridge\index.js' />
+          </div>
+          <div class="form-group span2">
+            <label>Comando SCP</label>
+            <div class="form-row-icon">
+              <input id="f-scp-comando" placeholder='scp "C:\...\index.js" root@IP:/root/bridge/index.js' />
+              <button class="btn btn-default btn-sm" onclick="autoSCP()" title="Generar automáticamente">⚡</button>
+            </div>
+            <span class="form-hint">Presioná ⚡ para generar desde IP, carpeta y path local</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-section">
+        <div class="form-section-title">⚙ Apps Script</div>
+        <div class="form-grid">
+          <div class="form-group span2">
+            <label>URL Script 1</label>
+            <input id="f-gas-url-1" placeholder="https://script.google.com/macros/s/.../exec" />
+          </div>
+          <div class="form-group span2">
+            <label>Descripción URL 1</label>
+            <input id="f-gas-url-1-desc" placeholder="Mensajes entrantes + IA + Drive" />
+          </div>
+          <div class="form-group span2">
+            <label>URL Script 2 (opcional)</label>
+            <input id="f-gas-url-2" placeholder="https://script.google.com/macros/s/.../exec" />
+          </div>
+          <div class="form-group span2">
+            <label>Descripción URL 2</label>
+            <input id="f-gas-url-2-desc" placeholder="Contactos, mensajes, pendientes" />
+          </div>
+          <div class="form-group">
+            <label>Sheet ID</label>
+            <input id="f-gas-sheet-id" placeholder="1hhgJOXBo_..." />
+          </div>
+          <div class="form-group">
+            <label>Token GAS</label>
+            <input id="f-gas-token" placeholder="token de autenticación" />
+          </div>
+        </div>
+      </div>
+
+      <div class="form-section">
+        <div class="form-section-title">🐱 GitHub</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Repo URL</label>
+            <input id="f-github-repo" placeholder="https://github.com/vresti/..." />
+          </div>
+          <div class="form-group">
+            <label>URL pública (Pages)</label>
+            <input id="f-github-url" placeholder="https://vresti.github.io/..." />
+          </div>
+        </div>
+      </div>
+
+      <div class="form-section">
+        <div class="form-section-title">📝 Notas y Diagnóstico</div>
+        <div class="form-grid cols-1">
+          <div class="form-group">
+            <label>Notas</label>
+            <textarea id="f-notas" rows="2" placeholder="Notas generales sobre esta implementación"></textarea>
+          </div>
+          <div class="form-group">
+            <label>Diagnóstico</label>
+            <textarea id="f-diagnostico" rows="4" placeholder="Problema → Solución (una por línea)"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div id="form-error" class="text-danger" style="display:none;margin-top:8px;"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-default" onclick="closeForm()">Cancelar</button>
+      <button class="btn btn-primary" onclick="submitForm()" id="form-submit-btn">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: SETTINGS -->
+<div class="modal-overlay hidden" id="settings-modal">
+  <div class="modal" style="width:500px;">
+    <div class="modal-header">
+      <span class="modal-title">⚙ Configuración API</span>
+      <button class="btn-icon" onclick="closeSettings()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="settings-grid">
+        <div class="form-group">
+          <label>URL del Web App (Google Apps Script)</label>
+          <input id="s-api-url" placeholder="https://script.google.com/macros/s/.../exec" />
+          <span class="form-hint">Obtenerla en Apps Script → Implementar → Gestionar implementaciones</span>
+        </div>
+        <div class="form-group">
+          <label>Token de acceso</label>
+          <input id="s-token" type="text" placeholder="scp2026victor" />
+        </div>
+        <div id="settings-status" style="font-size:12px;color:var(--text2);"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-default" onclick="testConnection()">🔍 Probar conexión</button>
+      <div style="flex:1;"></div>
+      <button class="btn btn-default" onclick="closeSettings()">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveSettings()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── STATE ───────────────────────────────────────────────────────
+let bridges     = [];
+let currentBridge = null;
+let activeTab   = 'vps';
+let editingId   = null;
+
+// ── CONFIG (localStorage) ───────────────────────────────────────
+function getApiUrl()  { return localStorage.getItem('scp_api_url')  || ''; }
+function getToken()   { return localStorage.getItem('scp_token')    || 'scp2026victor'; }
+function saveConfig(url, token) {
+  localStorage.setItem('scp_api_url', url);
+  localStorage.setItem('scp_token',   token);
+}
+
+// ── INIT ────────────────────────────────────────────────────────
+window.onload = () => {
+  if (!getApiUrl()) {
+    openSettings();
+  } else {
+    loadBridges();
+  }
+};
+
+// ── API ─────────────────────────────────────────────────────────
+async function apiGet(action, params = {}) {
+  const url = new URL(getApiUrl());
+  url.searchParams.set('token', getToken());
+  url.searchParams.set('action', action);
+  Object.entries(params).forEach(([k,v]) => url.searchParams.set(k, v));
+  const r = await fetch(url.toString());
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+async function apiPost(payload) {
+  const r = await fetch(getApiUrl(), {
+    method:  'POST',
+    headers: { 'Content-Type': 'text/plain' },
+    body:    JSON.stringify({ token: getToken(), ...payload })
+  });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+// ── LOAD BRIDGES ─────────────────────────────────────────────────
+async function loadBridges() {
+  if (!getApiUrl()) { openSettings(); return; }
+  document.getElementById('vps-summary').textContent = 'Cargando…';
+  try {
+    const res = await apiGet('getBridges');
+    if (!res.ok) throw new Error(res.error);
+    bridges = res.data || [];
+    renderBridgeList();
+    updateVPSSummary();
+    if (currentBridge) {
+      const updated = bridges.find(b => b.id === currentBridge.id);
+      if (updated) selectBridge(updated.id);
+    }
+  } catch(e) {
+    document.getElementById('vps-summary').textContent = '⚠ Error: ' + e.message;
+    document.getElementById('bridge-list').innerHTML =
+      '<div style="padding:12px;color:var(--red);font-size:11px;">No se pudo conectar.<br>Verificá la URL y el token.</div>';
+  }
+}
+
+function updateVPSSummary() {
+  const activos = bridges.filter(b => b.estado === '✅').length;
+  document.getElementById('vps-summary').textContent =
+    `${bridges.length} bridge${bridges.length !== 1 ? 's' : ''} · ${activos} activo${activos !== 1 ? 's' : ''}`;
+}
+
+// ── RENDER LIST ─────────────────────────────────────────────────
+function renderBridgeList() {
+  const list = document.getElementById('bridge-list');
+  if (!bridges.length) {
+    list.innerHTML = '<div style="padding:12px;color:var(--text3);font-size:11px;">No hay bridges. Creá uno.</div>';
+    return;
+  }
+  list.innerHTML = bridges.map(b => `
+    <div class="bridge-card ${currentBridge && currentBridge.id === b.id ? 'active' : ''}"
+         onclick="selectBridge('${b.id}')">
+      <div class="bridge-card-name">${esc(b.nombre)}</div>
+      <div class="bridge-card-meta">
+        ${badgeHtml(b.estado)}
+        <span class="bridge-card-port">:${esc(b.pm2_puerto)}</span>
+        ${b.wa_cuenta ? `<span class="tag tag-blue" style="font-size:9px;">${esc(b.wa_cuenta.substring(0,8))}</span>` : ''}
+      </div>
+      <div class="bridge-card-desc">${esc(b.descripcion)}</div>
+    </div>
+  `).join('');
+}
+
+function badgeHtml(estado) {
+  const cls = estado === '✅' ? 'badge-ok' : estado === '⚠️' ? 'badge-warn' : 'badge-err';
+  return `<span class="badge ${cls}">${estado}</span>`;
+}
+
+// ── SELECT / DETAIL ─────────────────────────────────────────────
+function selectBridge(id) {
+  currentBridge = bridges.find(b => b.id === id) || null;
+  renderBridgeList();
+  if (!currentBridge) return;
+  document.getElementById('empty-state').style.display = 'none';
+  const dc = document.getElementById('detail-content');
+  dc.style.display = 'flex';
+  document.getElementById('d-name').textContent = currentBridge.nombre;
+  document.getElementById('d-badge').innerHTML  = badgeHtml(currentBridge.estado);
+  document.getElementById('d-desc').textContent = currentBridge.descripcion;
+  setTab(activeTab);
+}
+
+function setTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll('.tab').forEach(t =>
+    t.classList.toggle('active', t.dataset.tab === tab));
+  renderTab(tab);
+}
+
+// ── TAB RENDERER ────────────────────────────────────────────────
+function renderTab(tab) {
+  const b   = currentBridge;
+  const el  = document.getElementById('tab-body');
+  if (!b) return;
+
+  if (tab === 'vps') {
+    el.innerHTML = fieldGroup('Servidor VPS', [
+      ['Proveedor',    b.vps_proveedor],
+      ['IP',           b.vps_ip,         true],
+      ['Comando SSH',  b.vps_ssh,         true],
+      ['Password',     b.vps_password,    true, true],
+      ['Costo',        b.vps_costo],
+      ['Sistema OS',   b.vps_os],
+    ]);
+  }
+
+  else if (tab === 'bridge') {
+    el.innerHTML =
+      fieldGroup('Bridge / PM2', [
+        ['Nombre PM2',   b.pm2_nombre,  true],
+        ['Puerto',       b.pm2_puerto,  true],
+        ['Carpeta VPS',  b.vps_carpeta, true],
+        ['Dominio',      b.dominio || '—'],
+      ]) +
+      fieldGroup('WhatsApp', [
+        ['Cuenta',       b.wa_cuenta],
+        ['Número',       b.wa_numero,   true],
+      ]);
+  }
+
+  else if (tab === 'deploy') {
+    el.innerHTML = fieldGroup('Archivos y Deploy', [
+      ['Archivo principal', b.archivo_principal, true],
+      ['Path local PC',     b.path_local,         true],
+    ]) +
+    `<div class="field-group">
+       <div class="field-group-title">Comando SCP (subir al VPS)</div>
+       <div class="cmd-item">
+         <span class="cmd-text">${esc(b.scp_comando)}</span>
+         ${copyBtn(b.scp_comando, 'cmd-copy')}
+       </div>
+     </div>`;
+  }
+
+  else if (tab === 'gas') {
+    const rows = [];
+    if (b.gas_url_1) {
+      rows.push(['URL Script 1', b.gas_url_1, true, false, true]);
+      if (b.gas_url_1_desc) rows.push(['  └ Función', b.gas_url_1_desc]);
+    }
+    if (b.gas_url_2) {
+      rows.push(['URL Script 2', b.gas_url_2, true, false, true]);
+      if (b.gas_url_2_desc) rows.push(['  └ Función', b.gas_url_2_desc]);
+    }
+    if (b.gas_sheet_id) rows.push(['Sheet ID', b.gas_sheet_id, true]);
+    if (b.gas_token)    rows.push(['Token GAS', b.gas_token, true, true]);
+    el.innerHTML = rows.length
+      ? fieldGroup('Google Apps Script', rows)
+      : '<div style="color:var(--text3);font-size:12px;">Sin configuración Apps Script.</div>';
+  }
+
+  else if (tab === 'github') {
+    const rows = [];
+    if (b.github_repo) rows.push(['Repositorio', b.github_repo, false, false, true]);
+    if (b.github_url)  rows.push(['URL pública', b.github_url,  false, false, true]);
+    el.innerHTML = rows.length
+      ? fieldGroup('GitHub', rows)
+      : '<div style="color:var(--text3);font-size:12px;">Sin configuración GitHub.</div>';
+  }
+
+  else if (tab === 'commands') {
+    const n = b.pm2_nombre || 'bridge';
+    const cmds = [
+      ['Ver estado de todos',    'pm2 status'],
+      ['Ver logs en vivo',       `pm2 logs ${n} --lines 0`],
+      ['Ver últimas 50 líneas',  `pm2 logs ${n} --lines 50`],
+      ['Reiniciar bridge',       `pm2 restart ${n}`],
+      ['Detener bridge',         `pm2 stop ${n}`],
+      ['Guardar estado PM2',     'pm2 save'],
+      ['Ver uptime/info',        `pm2 show ${n}`],
+      ['Ver memoria/CPU VPS',    'free -h'],
+      ['Reiniciar todos',        'pm2 restart all'],
+    ];
+    const nginxCmds = [
+      ['Config nginx',           `/etc/nginx/sites-available/${b.dominio || 'bridge'}`],
+      ['Verificar nginx',        'nginx -t'],
+      ['Recargar nginx',         'systemctl reload nginx'],
+      ['Renovar SSL',            'certbot renew --dry-run'],
+    ];
+    el.innerHTML =
+      `<div class="field-group">
+         <div class="field-group-title">PM2 — Comandos</div>
+         <div class="cmd-list">${cmds.map(([lbl,cmd]) => `
+           <div class="cmd-item">
+             <span class="cmd-label">${esc(lbl)}</span>
+             <span class="cmd-text">${esc(cmd)}</span>
+             ${copyBtn(cmd, 'cmd-copy')}
+           </div>`).join('')}
+         </div>
+       </div>` +
+      (b.dominio ? `
+       <div class="field-group">
+         <div class="field-group-title">Nginx / SSL</div>
+         <div class="cmd-list">${nginxCmds.map(([lbl,cmd]) => `
+           <div class="cmd-item">
+             <span class="cmd-label">${esc(lbl)}</span>
+             <span class="cmd-text">${esc(cmd)}</span>
+             ${copyBtn(cmd, 'cmd-copy')}
+           </div>`).join('')}
+         </div>
+       </div>` : '');
+  }
+
+  else if (tab === 'qr') {
+    const n = b.pm2_nombre || 'bridge';
+    const c = b.vps_carpeta || '/root/bridge/';
+    const steps = [
+      { t: 'Detener el bridge',   cmd: `pm2 stop ${n}` },
+      { t: 'Lanzar nodo para QR', cmd: `node ${c}index.js` },
+      { t: 'Escanear con WhatsApp', cmd: 'WA → Configuración → Dispositivos vinculados → Vincular dispositivo\n→ Esperar el QR en pantalla\n→ Cuando aparezca ✅ CONECTADO → Ctrl+C' },
+      { t: 'Relanzar con PM2',    cmd: `pm2 start ${c}index.js --name ${n}` },
+      { t: 'Guardar estado PM2',  cmd: 'pm2 save' },
+    ];
+    el.innerHTML = `
+      <div class="field-group">
+        <div class="field-group-title">QR — Reconexión WhatsApp Web</div>
+        <div class="qr-steps">${steps.map((s, i) => `
+          <div class="qr-step">
+            <div class="qr-num">${i+1}</div>
+            <div class="qr-content">
+              <div class="qr-title">${esc(s.t)}</div>
+              <div class="qr-cmd">${esc(s.cmd)}</div>
+            </div>
+            ${s.cmd.length < 80 ? copyBtn(s.cmd) : ''}
+          </div>`).join('')}
+        </div>
+      </div>`;
+  }
+
+  else if (tab === 'diag') {
+    el.innerHTML = `
+      <div class="field-group">
+        <div class="field-group-title">Diagnóstico rápido</div>
+        ${b.diagnostico
+          ? `<div class="diag-content">${esc(b.diagnostico)}</div>`
+          : '<div class="diag-content diag-empty">Sin notas de diagnóstico. Editá el bridge para agregar.</div>'}
+      </div>
+      ${b.notas ? `
+      <div class="field-group">
+        <div class="field-group-title">Notas</div>
+        <div class="diag-content">${esc(b.notas)}</div>
+      </div>` : ''}
+      <div class="field-group">
+        <div class="field-group-title">Metadatos</div>
+        ${fieldGroup('', [
+          ['Creado',      fmtDate(b.fecha_creacion)],
+          ['Modificado',  fmtDate(b.fecha_modificacion)],
+          ['ID',          b.id, true],
+        ])}
+      </div>`;
+  }
+}
+
+// ── FIELD HELPERS ────────────────────────────────────────────────
+function fieldGroup(title, rows) {
+  const grid = rows.map(([key, val, mono, secret, isUrl]) => {
+    if (!val || val === '—') {
+      return `<div class="field-row">
+        <div class="field-key">${esc(key)}</div>
+        <div class="field-val"><span class="field-text" style="color:var(--text3)">—</span></div>
+      </div>`;
+    }
+    let cls = 'field-text';
+    if (mono)   cls += ' mono';
+    if (secret) cls += ' secret';
+    if (isUrl)  cls += ' url';
+    const display = secret ? '••••••••' : esc(val);
+    const clickable = isUrl ? `onclick="window.open('${esc(val)}','_blank')"` : '';
+    return `<div class="field-row">
+      <div class="field-key">${esc(key)}</div>
+      <div class="field-val">
+        <span class="${cls}" title="${esc(val)}" ${clickable}>${display}</span>
+        ${secret ? `<button class="btn-icon" onclick="toggleSecret(this,'${escAttr(val)}')">👁</button>` : ''}
+        ${(mono || isUrl || secret) ? copyBtn(val) : ''}
+      </div>
+    </div>`;
+  }).join('');
+
+  return `<div class="field-group">
+    ${title ? `<div class="field-group-title">${title}</div>` : ''}
+    <div class="field-grid">${grid}</div>
+  </div>`;
+}
+
+function copyBtn(text, extraClass = '') {
+  return `<button class="btn-icon ${extraClass}" onclick="copyText(this,'${escAttr(text)}')" title="Copiar">⎘</button>`;
+}
+
+function toggleSecret(btn, val) {
+  const span = btn.previousElementSibling;
+  if (span.classList.contains('secret')) {
+    span.classList.remove('secret');
+    span.textContent = val;
+    btn.textContent = '🙈';
+  } else {
+    span.classList.add('secret');
+    span.textContent = '••••••••';
+    btn.textContent = '👁';
+  }
+}
+
+// ── COPY ────────────────────────────────────────────────────────
+function copyText(btn, text) {
+  navigator.clipboard.writeText(text).then(() => {
+    const orig = btn.textContent;
+    btn.textContent = '✓';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = orig; btn.classList.remove('copied'); }, 1200);
+  });
+}
+
+// ── ADD/EDIT FORM ────────────────────────────────────────────────
+function openForm(bridge) {
+  editingId = bridge ? bridge.id : null;
+  const isEdit = !!bridge;
+  document.getElementById('form-title').textContent = isEdit ? `Editar: ${bridge.nombre}` : 'Nuevo Bridge';
+  document.getElementById('form-submit-btn').textContent = isEdit ? 'Guardar cambios' : 'Crear Bridge';
+  document.getElementById('form-error').style.display = 'none';
+
+  const f = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ''; };
+  f('f-nombre',         bridge?.nombre          || '');
+  f('f-estado',         bridge?.estado          || '✅');
+  f('f-descripcion',    bridge?.descripcion     || '');
+  f('f-vps-proveedor',  bridge?.vps_proveedor   || 'DigitalOcean');
+  f('f-vps-ip',         bridge?.vps_ip          || '');
+  f('f-vps-ssh',        bridge?.vps_ssh         || '');
+  f('f-vps-password',   bridge?.vps_password    || '');
+  f('f-vps-costo',      bridge?.vps_costo       || '');
+  f('f-vps-os',         bridge?.vps_os          || 'Ubuntu 24 LTS');
+  f('f-pm2-puerto',     bridge?.pm2_puerto      || '');
+  f('f-vps-carpeta',    bridge?.vps_carpeta     || '');
+  f('f-dominio',        bridge?.dominio         || '');
+  f('f-wa-cuenta',      bridge?.wa_cuenta       || '');
+  f('f-wa-numero',      bridge?.wa_numero       || '');
+  f('f-archivo',        bridge?.archivo_principal || 'index.js');
+  f('f-path-local',     bridge?.path_local      || '');
+  f('f-scp-comando',    bridge?.scp_comando     || '');
+  f('f-gas-url-1',      bridge?.gas_url_1       || '');
+  f('f-gas-url-1-desc', bridge?.gas_url_1_desc  || '');
+  f('f-gas-url-2',      bridge?.gas_url_2       || '');
+  f('f-gas-url-2-desc', bridge?.gas_url_2_desc  || '');
+  f('f-gas-sheet-id',   bridge?.gas_sheet_id    || '');
+  f('f-gas-token',      bridge?.gas_token       || '');
+  f('f-github-repo',    bridge?.github_repo     || '');
+  f('f-github-url',     bridge?.github_url      || '');
+  f('f-notas',          bridge?.notas           || '');
+  f('f-diagnostico',    bridge?.diagnostico     || '');
+
+  document.getElementById('form-modal').classList.remove('hidden');
+}
+
+function closeForm() {
+  document.getElementById('form-modal').classList.add('hidden');
+  editingId = null;
+}
+
+function autoSCP() {
+  const ip      = document.getElementById('f-vps-ip').value.trim();
+  const carpeta = document.getElementById('f-vps-carpeta').value.trim();
+  const path    = document.getElementById('f-path-local').value.trim();
+  const archivo = document.getElementById('f-archivo').value.trim() || 'index.js';
+
+  if (!ip || !carpeta || !path) {
+    alert('Completá primero: IP del VPS, Carpeta VPS y Path local PC.');
+    return;
+  }
+  const scp = `scp "${path}" root@${ip}:${carpeta}${archivo}`;
+  document.getElementById('f-scp-comando').value = scp;
+}
+
+async function submitForm() {
+  const nombre = document.getElementById('f-nombre').value.trim();
+  if (!nombre) {
+    showFormError('El nombre del bridge es obligatorio.');
+    return;
+  }
+
+  const btn = document.getElementById('form-submit-btn');
+  btn.disabled = true;
+  btn.textContent = 'Guardando…';
+
+  const v = id => document.getElementById(id).value.trim();
+  const bridge = {
+    nombre:           v('f-nombre'),
+    estado:           v('f-estado'),
+    descripcion:      v('f-descripcion'),
+    vps_proveedor:    v('f-vps-proveedor'),
+    vps_ip:           v('f-vps-ip'),
+    vps_ssh:          v('f-vps-ssh'),
+    vps_password:     v('f-vps-password'),
+    vps_costo:        v('f-vps-costo'),
+    vps_os:           v('f-vps-os'),
+    pm2_nombre:       v('f-nombre'), // same as nombre
+    pm2_puerto:       v('f-pm2-puerto'),
+    vps_carpeta:      v('f-vps-carpeta'),
+    dominio:          v('f-dominio'),
+    wa_cuenta:        v('f-wa-cuenta'),
+    wa_numero:        v('f-wa-numero'),
+    archivo_principal:v('f-archivo'),
+    path_local:       v('f-path-local'),
+    scp_comando:      v('f-scp-comando'),
+    gas_url_1:        v('f-gas-url-1'),
+    gas_url_1_desc:   v('f-gas-url-1-desc'),
+    gas_url_2:        v('f-gas-url-2'),
+    gas_url_2_desc:   v('f-gas-url-2-desc'),
+    gas_sheet_id:     v('f-gas-sheet-id'),
+    gas_token:        v('f-gas-token'),
+    github_repo:      v('f-github-repo'),
+    github_url:       v('f-github-url'),
+    notas:            v('f-notas'),
+    diagnostico:      v('f-diagnostico'),
+  };
+
+  try {
+    let res;
+    if (editingId) {
+      bridge.id = editingId;
+      res = await apiPost({ action: 'updateBridge', bridge });
+    } else {
+      res = await apiPost({ action: 'createBridge', bridge });
+    }
+
+    if (!res.ok) throw new Error(res.error);
+
+    closeForm();
+    await loadBridges();
+    if (!editingId && res.data?.id) selectBridge(res.data.id);
+  } catch(e) {
+    showFormError('Error: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = editingId ? 'Guardar cambios' : 'Crear Bridge';
+  }
+}
+
+function showFormError(msg) {
+  const el = document.getElementById('form-error');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+// ── DELETE ───────────────────────────────────────────────────────
+function confirmDelete() {
+  if (!currentBridge) return;
+  if (!confirm(`¿Eliminar el bridge "${currentBridge.nombre}"? Esta acción no se puede deshacer.`)) return;
+  deleteBridgeAction(currentBridge.id);
+}
+
+async function deleteBridgeAction(id) {
+  try {
+    const res = await apiPost({ action: 'deleteBridge', id });
+    if (!res.ok) throw new Error(res.error);
+    currentBridge = null;
+    document.getElementById('empty-state').style.display = 'flex';
+    document.getElementById('detail-content').style.display = 'none';
+    await loadBridges();
+  } catch(e) {
+    alert('Error al eliminar: ' + e.message);
+  }
+}
+
+// ── SETTINGS ────────────────────────────────────────────────────
+function openSettings() {
+  document.getElementById('s-api-url').value = getApiUrl();
+  document.getElementById('s-token').value   = getToken();
+  document.getElementById('settings-status').textContent = '';
+  document.getElementById('settings-modal').classList.remove('hidden');
+}
+
+function closeSettings() {
+  document.getElementById('settings-modal').classList.add('hidden');
+}
+
+function saveSettings() {
+  const url   = document.getElementById('s-api-url').value.trim();
+  const token = document.getElementById('s-token').value.trim();
+  if (!url) { alert('La URL del web app es obligatoria.'); return; }
+  saveConfig(url, token);
+  closeSettings();
+  loadBridges();
+}
+
+async function testConnection() {
+  const url   = document.getElementById('s-api-url').value.trim();
+  const token = document.getElementById('s-token').value.trim();
+  const status = document.getElementById('settings-status');
+
+  if (!url) { status.textContent = '⚠ Ingresá la URL primero.'; return; }
+
+  status.textContent = '⏳ Probando conexión…';
+  try {
+    const r = await fetch(`${url}?action=getBridges&token=${encodeURIComponent(token)}`);
+    const data = await r.json();
+    if (data.ok) {
+      status.innerHTML = `<span style="color:var(--green)">✅ Conexión OK — ${data.data?.length ?? 0} bridges encontrados</span>`;
+    } else {
+      status.innerHTML = `<span style="color:var(--red)">❌ Error: ${data.error}</span>`;
+    }
+  } catch(e) {
+    status.innerHTML = `<span style="color:var(--red)">❌ No se pudo conectar: ${e.message}</span>`;
+  }
+}
+
+// ── UTILS ────────────────────────────────────────────────────────
+function esc(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;');
+}
+function escAttr(str) {
+  if (!str) return '';
+  return String(str).replace(/'/g,"\\'").replace(/\n/g,'\\n');
+}
+function fmtDate(iso) {
+  if (!iso) return '—';
+  try {
+    return new Date(iso).toLocaleString('es-AR', {
+      day:'2-digit', month:'2-digit', year:'numeric',
+      hour:'2-digit', minute:'2-digit'
+    });
+  } catch { return iso; }
+}
+
+// Close modals on overlay click
+document.getElementById('form-modal').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeForm();
+});
+document.getElementById('settings-modal').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeSettings();
+});
+</script>
+</body>
+</html>
